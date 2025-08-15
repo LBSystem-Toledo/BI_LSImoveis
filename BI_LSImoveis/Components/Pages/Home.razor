@@ -1,0 +1,298 @@
+﻿@page "/"
+@using BI_LSImoveis.Models
+@using BI_LSImoveis.Repositories
+@inject ILSRepository LSRepository;
+@inject IDialogService DialogService;
+
+<MudPaper Style="margin-bottom:1rem;padding: 1rem">
+    <MudGrid Spacing="4">
+        <MudItem md="6" xs="12">
+            <MudSelect T="ChartType" Label="Tipo de Gráfico" @bind-Value="_tipoGrafico">
+                @foreach (var item in _tiposDeGrafico)
+                {
+                    <MudSelectItem Value="@item.Key">@item.Value</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem md="6" xs="12">
+            <MudDateRangePicker Label="Periodo" @bind-DateRange="_dateRange" />
+        </MudItem>
+        <MudItem md="6" xs="12">
+            <MudSlider @bind-Value="_sliderWidth" Min="300" Max="1000">
+                Tamanho do gráfico:
+            </MudSlider>
+        </MudItem>
+        <MudItem md="6" xs="12">
+            
+            @if (_tipoGrafico is ChartType.Line or ChartType.Bar or ChartType.StackedBar )
+            {
+               <MudText Typo="Typo.body1" Class="py-3">Selecionado: @(_index < 0 ? "Nenhum" : _dadostp1[_index].Name)</MudText>
+            }
+            else{
+                <MudText Typo="Typo.body1" Class="py-3">Selecionado: @(_index < 0 ? "Nenhum" : legenda[_index])</MudText>
+            }
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+<MudPaper  Style="overflow-x: auto;padding:1rem; margin-bottom:1rem">
+    <MudButton Variant="Variant.Text" StartIcon="@(showNavegacao? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" OnClick="() => showNavegacao = !showNavegacao">
+        Navegação
+    </MudButton>
+    <MudCollapse Expanded="@showNavegacao">
+        <MudCardContent>
+            <MudTextField T="string" Label="Buscar" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" TextChanged="OnTextChanged" Immediate="true" Clearable="true" />
+            <MudTreeView Hover T="string" Items="@dadosConvertidos" ExpandOnClick="true" @ref="_treeView" FilterFunc="MatchesName">
+                <ItemTemplate>
+                    <MudTreeViewItem Value="@context.Value"
+                                     Items="@context.Children"
+                                     @bind-Expanded="@context.Expanded" Visible="@context.Visible"
+                                     CanExpand="@context.Expandable" OnClick="() => OnTreeItemClicked(context.Value)" />
+                </ItemTemplate>
+            </MudTreeView>
+        </MudCardContent>
+    </MudCollapse>
+</MudPaper>
+<MudPaper Style="overflow-x: auto;padding:1rem">
+    <div style="display: flex; justify-content: center; min-width:@_width;">
+        @if (_tipoGrafico is ChartType.Line or ChartType.Bar or ChartType.StackedBar)
+        {
+            <MudChart ChartType="_tipoGrafico" ChartSeries="@_dadostp1" XAxisLabels="legenda" @bind-SelectedIndex="_index" Width="@_width" Height="@_height" ChartOptions="@_options" AxisChartOptions="_axisChartOptions" />
+        }
+        else
+        {
+            <MudChart ChartType="_tipoGrafico" Width="@_width" Height="@_height" @bind-SelectedIndex="_index" InputData="@_dadostp2" InputLabels="@legenda" />
+        }
+    </div>
+</MudPaper>
+
+
+@code {
+    private bool _atualizandoGrafico = false;
+    private int _index = -1; 
+    private ChartOptions _options = new ChartOptions();
+    private AxisChartOptions _axisChartOptions = new AxisChartOptions();
+    private int _sliderWidth = 650;
+    private ChartType _tipoGrafico = ChartType.Bar;
+    public DateTime DtIni { get; set; }
+    public DateTime DtFin { get; set; }
+    private DateRange _dateRange;
+    private bool showNavegacao = false;
+    private List<Dado> dados;
+    private List<TreeItemData<string>> dadosConvertidos;
+
+
+    private List<KeyValuePair<ChartType, string>> _tiposDeGrafico = new()
+    {
+        new(ChartType.Bar, "Barra"),
+        new(ChartType.StackedBar, "Barra 2"),
+        new(ChartType.Donut, "Rosquinha"),
+        new(ChartType.Pie, "Pizza")
+    };
+    private string _width => $"{_sliderWidth}px";
+    private string _height = "350px";
+
+    public List<ChartSeries> _dadostp1 = new List<ChartSeries>();
+    //graficos rosquinha e pizza
+    public double[] _dadostp2 = { 0 };
+    public string[] legenda = { };
+
+    private MudTreeView<string> _treeView;
+    private string _searchPhrase;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        DtIni = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+        DtFin = DtIni.AddMonths(1).AddDays(-1);
+        _dateRange = new DateRange(DtIni, DtFin);
+        _options.LineStrokeWidth = 4;
+        _options.InterpolationOption = InterpolationOption.NaturalSpline;
+        _dadostp1.ForEach(x => x.ShowDataMarkers = true);
+        _axisChartOptions.MatchBoundsToSize = true;
+
+        //simula busca de dados
+        dados = new List<Dado>
+        {
+            new Dado("FINANCEIRO", 71866.15m)
+            {
+                Filhos = {
+                    new Dado("RECEITA", 1150.00m)
+                {
+                    Filhos = {
+                        new Dado("MF", 1150.00m)
+                        {
+                            Filhos = {
+                                new Dado("IMOVEIS", 1150.00m)
+                                {
+                                    Filhos = {
+                                        new Dado("CASA AONDE A NILVA MORAVA", 300.00m),
+                                        new Dado("ALUGUEL DO IMOVEL", 300.00m)
+                                    }
+                                },
+                                new Dado("CASA AONDE A NILZA MORAVA", 600.00m)
+                            }
+                        }
+                    }
+                },
+                new Dado("DESPESAS", 70216.15m)
+                {
+                    Filhos = {
+                        new Dado("MF", 44819.86m)
+                        {
+                            Filhos = {
+                                new Dado("SAUDE", 1022.38m)
+                                {
+                                    Filhos = {
+                                        new Dado("UNIMED", 522.38m),
+                                        new Dado("ACADEMIA", 500.00m)
+                                    }
+                                },
+                                new Dado("ENTIDADES FILANTROPICAS", 52.00m),
+                                new Dado("GASTOS EXTRAS", 1700.00m)
+                            }
+                        }
+                    }
+                }
+                }
+            },
+            
+        };
+
+        // converte para o formato aceito pelo MudTreeView
+        dadosConvertidos = ConverterParaTreeItemData(dados);
+        var (legendas, valores) = ExtrairDadosPizzaRosquinha(dados);//dados buscados convertidos pros graficos rosquinha e pizza
+        legenda = legendas;
+        _dadostp2 = valores;
+
+        _dadostp1 = ExtrairDadosBarras(dados);//dados buscados convertidos pros graficos barra
+    }
+    private List<TreeItemData<string>> ConverterParaTreeItemData(List<Dado> itens)
+    {
+        return itens.Select(item => new TreeItemData<string>
+        {
+            Value = item.Valor.HasValue
+                ? $"{item.Nome} ({item.Valor.Value.ToString("C")})"
+                : item.Nome,
+            Text = item.Nome,
+            Expanded = false, 
+            Children = item.Filhos?.Any() == true
+                ? ConverterParaTreeItemData(item.Filhos)
+                : new List<TreeItemData<string>>(),
+            Expandable = item.Filhos?.Any() == true
+        }).ToList();
+    }
+    private List<ChartSeries> ExtrairDadosBarras(List<Dado> itens)
+    {
+        var (legendas, valores) = ExtrairDadosPizzaRosquinha(itens);
+
+        return legendas.Select((nome, index) => new ChartSeries
+        {
+            Name = nome,
+            Data = Enumerable.Range(0, legendas.Length)
+                             .Select(i => i == index ? valores[i] : 0)
+                             .ToArray()
+        }).ToList();
+    }
+    private (string[] Legendas, double[] Valores) ExtrairDadosPizzaRosquinha(List<Dado> itens)
+    {
+        var legendas = new List<string>();
+        var valores = new List<double>();
+
+        foreach (var item in itens)
+        {
+            // só pega os itens que têm valor
+            if (item.Valor.HasValue)
+            {
+                legendas.Add(item.Nome);
+                valores.Add((double)item.Valor.Value);
+            }
+        }
+
+        return (legendas.ToArray(), valores.ToArray());
+    }
+    private void OnTreeItemClicked(string valor)
+    {
+        // separa nome e valor
+        var partes = valor.Split('(');
+        var nomeSelecionado = partes[0].Trim();
+        decimal? valorSelecionado = null;
+
+        if (partes.Length > 1)
+        {
+            // remove "R$", ")", e converte para decimal
+            var valorStr = partes[1].Replace("R$", "").Replace(")", "").Trim();
+            if (decimal.TryParse(valorStr, System.Globalization.NumberStyles.Number, new System.Globalization.CultureInfo("pt-BR"), out var v))
+            {
+                valorSelecionado = v;
+            }
+        }
+
+        // busca o Dado correspondente
+        Dado Encontrar(List<Dado> lista)
+        {
+            foreach (var item in lista)
+            {
+                if (item.Nome == nomeSelecionado && item.Valor == valorSelecionado)
+                    return item;
+
+                if (item.Filhos?.Any() == true)
+                {
+                    var encontrado = Encontrar(item.Filhos);
+                    if (encontrado != null)
+                        return encontrado;
+                }
+            }
+            return null;
+        }
+
+        var itemSelecionado = Encontrar(dados);
+
+        if (itemSelecionado != null && itemSelecionado.Filhos?.Any() == true)
+        {
+            // atualiza gráficos
+            _dadostp1 = ExtrairDadosBarras(itemSelecionado.Filhos);
+            var (legendasFilhos, valoresFilhos) = ExtrairDadosPizzaRosquinha(itemSelecionado.Filhos);
+            legenda = legendasFilhos;
+            _dadostp2 = valoresFilhos;
+            _index = -1;
+
+            StateHasChanged();
+        }
+    }
+    private async void OnTextChanged(string searchPhrase)
+    {
+        _searchPhrase = searchPhrase;
+        await _treeView.FilterAsync();
+    }
+
+    private Task<bool> MatchesName(TreeItemData<string> item)
+    {
+        if (string.IsNullOrEmpty(item.Value))
+            return Task.FromResult(false);
+
+        var nomeSemValor = item.Value.Split('(')[0].Trim();
+
+        // Verifica se este item bate com o termo
+        bool match = nomeSemValor.Contains(_searchPhrase, StringComparison.OrdinalIgnoreCase);
+
+        // Verifica recursivamente nos filhos
+        if (item.Children != null && item.Children.Count > 0)
+        {
+            foreach (var child in item.Children)
+            {
+                if (MatchesName(child).Result) // algum filho bate
+                {
+                    match = true;
+                    break;
+                }
+            }
+        }
+
+        item.Selected = match;
+        return Task.FromResult(match);
+    }
+
+}
+
+
+
