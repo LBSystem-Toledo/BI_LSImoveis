@@ -15,6 +15,14 @@
             </MudSelect>
         </MudItem>
         <MudItem md="6" xs="12">
+            <MudSelect T="string" Label="Empresas" @bind-bind-Value="@_empresas">
+                @foreach(var empresa in _empresas)
+                {
+                    <MudSelectItem Value="@empresa.Cd_empresa">@empresa.Nm_empresa</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem md="6" xs="12">
             <MudDateRangePicker Label="Periodo" @bind-DateRange="_dateRange" />
         </MudItem>
         <MudItem md="6" xs="12">
@@ -67,6 +75,9 @@
 
 
 @code {
+    [Inject]
+    private ILSRepository _lsRepository{ get; set; }
+
     private bool _atualizandoGrafico = false;
     private int _index = -1; 
     private ChartOptions _options = new ChartOptions();
@@ -79,6 +90,7 @@
     private bool showNavegacao = false;
     private List<Dado> dados;
     private List<TreeItemData<string>> dadosConvertidos;
+    private IEnumerable<EmpresaDTO> _empresas { get; set; } = new List<EmpresaDTO>();
 
 
     private List<KeyValuePair<ChartType, string>> _tiposDeGrafico = new()
@@ -109,6 +121,15 @@
         _options.InterpolationOption = InterpolationOption.NaturalSpline;
         _dadostp1.ForEach(x => x.ShowDataMarkers = true);
         _axisChartOptions.MatchBoundsToSize = true;
+
+        //Buscar Empresas
+        IEnumerable<EmpresaDTO> emp = await _lsRepository.GetEmpresasAsync();
+        if(emp.Any())
+        {
+            List<EmpresaDTO> lista = emp.ToList();
+            lista.Insert(0, new EmpresaDTO { Cd_empresa = "", Nm_empresa = "TODAS" });
+            _empresas = lista.AsEnumerable();
+        }
 
         //simula busca de dados
         dados = new List<Dado>
